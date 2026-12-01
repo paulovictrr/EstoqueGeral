@@ -349,5 +349,6 @@ async function bootstrapCloudAccess() {
   const { data: sessionData, error } = await cloudClient.auth.getSession();
   if (error) { cloudMessage(cloudError(error), true); return; }
   if (new URLSearchParams(location.hash.slice(1)).get('type') === 'recovery') { cloudUser = sessionData.session?.user || null; cloudShowNewPassword(); return; }
-  if (sessionData.session?.user) { cloudUser = sessionData.session.user; await cloudLoadCompanies(); }
+  // A sessão salva não substitui a autenticação explícita por senha.
+  // A lista de empresas só abre após signInWithPassword ou confirmação de recuperação.
 }
