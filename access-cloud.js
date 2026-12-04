@@ -39,13 +39,15 @@ function hasLocalRecords() {
     return Boolean((local.products || []).length || (local.suppliers || []).length || (local.customers || []).length || (local.billings || []).length || (local.movements || []).length);
   } catch { return false; }
 }
+async function cloudSaveBrowserCredential(email,password){if(!window.PasswordCredential||!navigator.credentials?.store)return;try{await navigator.credentials.store(new PasswordCredential({id:email,password,name:email}))}catch{}}function cloudFillBrowserCredential(){if(!window.PasswordCredential||!navigator.credentials?.get)return;navigator.credentials.get({password:true,mediation:'optional'}).then(credential=>{if(!credential)return;const form=document.getElementById('cloudAuthForm');if(!form)return;if(credential.id)form.elements.email.value=credential.id;if(credential.password){form.elements.password.value=credential.password;const check=document.getElementById('cloudRememberPassword');if(check)check.checked=true}}).catch(()=>{})}
 function showCloudAuth(mode = 'login', message = '') {
   const signingUp = mode === 'signup';
   const nameFields = signingUp ? '<label class="form-field"><span>Primeiro nome</span><input name="firstName" autocomplete="given-name" required></label><label class="form-field"><span>Segundo nome</span><input name="lastName" autocomplete="family-name" required></label>' : '';
-  cloudGate('<div class="eyebrow" style="color:var(--green)">ESTOQUE GERAL · ACESSO COMPARTILHADO</div><h1>' + (signingUp ? 'Criar sua conta' : 'Entrar no sistema') + '</h1><p>Entre com sua conta e depois escolha a empresa que deseja acessar.</p><form id="cloudAuthForm" class="form-grid">' + nameFields + '<label class="form-field"><span>E-mail</span><input name="email" type="email" autocomplete="email" required></label><label class="form-field"><span>Senha</span><input name="password" type="password" minlength="8" autocomplete="' + (signingUp ? 'new-password' : 'current-password') + '" required></label><div class="form-foot"><button class="btn primary" type="submit">' + (signingUp ? 'Criar conta' : 'Entrar') + '</button></div></form><p class="cloud-message" id="cloudMessage">' + esc(message || (signingUp ? 'Use uma senha com pelo menos 8 caracteres.' : '')) + '</p>' + (!signingUp ? '<button class="btn subtle" id="cloudForgotPassword" type="button">Esqueci minha senha</button>' : '') + '<button class="btn subtle" id="cloudAuthToggle" type="button">' + (signingUp ? 'Já tenho conta · Entrar' : 'Primeiro acesso · Criar conta') + '</button>');
+  cloudGate('<div class="eyebrow" style="color:var(--green)">ESTOQUE GERAL · ACESSO COMPARTILHADO</div><h1>' + (signingUp ? 'Criar sua conta' : 'Entrar no sistema') + '</h1><p>Entre com sua conta e depois escolha a empresa que deseja acessar.</p><form id="cloudAuthForm" class="form-grid">' + nameFields + '<label class="form-field"><span>E-mail</span><input name="email" type="email" autocomplete="email" required></label><label class="form-field"><span>Senha</span><input name="password" type="password" minlength="8" autocomplete="' + (signingUp ? 'new-password' : 'current-password') + '" required></label>' + (!signingUp ? '<label class="cloud-check cloud-remember"><input id="cloudRememberPassword" type="checkbox"><span><strong>Lembrar senha neste dispositivo</strong><small>O navegador perguntará se pode guardar a senha com segurança.</small></span></label>' : '') + '<div class="form-foot"><button class="btn primary" type="submit">' + (signingUp ? 'Criar conta' : 'Entrar') + '</button></div></form><p class="cloud-message" id="cloudMessage">' + esc(message || (signingUp ? 'Use uma senha com pelo menos 8 caracteres.' : '')) + '</p>' + (!signingUp ? '<button class="btn subtle" id="cloudForgotPassword" type="button">Esqueci minha senha</button>' : '') + '<button class="btn subtle" id="cloudAuthToggle" type="button">' + (signingUp ? 'Já tenho conta · Entrar' : 'Primeiro acesso · Criar conta') + '</button>');
+  if (!signingUp) cloudFillBrowserCredential();
   document.getElementById('cloudAuthForm').addEventListener('submit', async event => {
     event.preventDefault();
-    const form = new FormData(event.currentTarget), email = String(form.get('email') || '').trim(), password = String(form.get('password') || ''), submit = event.currentTarget.querySelector('[type="submit"]');
+    const authForm = event.currentTarget, form = new FormData(authForm), email = String(form.get('email') || '').trim(), password = String(form.get('password') || ''), remember = document.getElementById('cloudRememberPassword')?.checked === true, submit = authForm.querySelector('[type="submit"]');
     submit.disabled = true; cloudMessage('Conectando…');
     try {
       if (signingUp) {
@@ -57,7 +59,7 @@ function showCloudAuth(mode = 'login', message = '') {
       } else {
         const { data: result, error } = await cloudClient.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        cloudUser = result.user; await cloudLoadCompanies();
+        cloudUser = result.user; if (remember) await cloudSaveBrowserCredential(email, password); await cloudLoadCompanies();
       }
     } catch (error) { cloudMessage(cloudError(error), true); submit.disabled = false; }
   });
